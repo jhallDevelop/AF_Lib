@@ -316,11 +316,7 @@ void AF_Project_SyncEntities(AF_AppData* _appData) {
             }
 
             if (!AF_String_IsEmpty(preferredFontPath)) {
-                FILE* fontFile = AF_File_Open(preferredFontPath, "rb");
-                if (fontFile != NULL) {
-                    AF_File_Close(fontFile);
-                    snprintf(resolvedFontPath, AF_MAX_PATH_CHAR_SIZE, "%s", preferredFontPath);
-                } else if (!AF_String_IsEmpty(_appData->projectData.projectRoot)) {
+                if (!AF_String_IsEmpty(_appData->projectData.projectRoot)) {
                     snprintf(
                         resolvedFontPath,
                         AF_MAX_PATH_CHAR_SIZE,
@@ -328,21 +324,20 @@ void AF_Project_SyncEntities(AF_AppData* _appData) {
                         _appData->projectData.projectRoot,
                         preferredFontPath
                     );
-                    fontFile = AF_File_Open(resolvedFontPath, "rb");
-                    if (fontFile != NULL) {
-                        AF_File_Close(fontFile);
-                    } else {
+                    AF_File_NormalisePath(resolvedFontPath);
+                    if (AF_File_Exists(resolvedFontPath) == AF_FALSE) {
                         resolvedFontPath[0] = '\0';
                     }
+                }
+                if (AF_String_IsEmpty(resolvedFontPath) && AF_File_Exists(preferredFontPath) == AF_TRUE) {
+                    snprintf(resolvedFontPath, AF_MAX_PATH_CHAR_SIZE, "%s", preferredFontPath);
                 }
             }
 
             // Last-resort fallback so text components still render if project font moved.
             if (AF_String_IsEmpty(resolvedFontPath)) {
                 const char* fallbackFontPath = "assets/font/Montserrat/static/Montserrat-Medium.ttf";
-                FILE* fallbackFile = AF_File_Open(fallbackFontPath, "rb");
-                if (fallbackFile != NULL) {
-                    AF_File_Close(fallbackFile);
+                if (AF_File_Exists(fallbackFontPath) == AF_TRUE) {
                     snprintf(resolvedFontPath, AF_MAX_PATH_CHAR_SIZE, "%s", fallbackFontPath);
                     AF_Log_Warning("AF_Project_Load: Falling back to default font for text component %u\n", i);
                 }

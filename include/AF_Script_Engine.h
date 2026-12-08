@@ -53,6 +53,8 @@ void AF_Script_SerialiseEditorVars(const char* _scriptPath, AF_CScript* _scriptC
 void AF_Script_ApplyEditorVars(AF_CScript* _script);
 AF_EDITOR_VAR_TYPE_e AF_Script_MapStringToEditorVarType(const char* _typeString);
 const char* AF_Script_GetBinaryExtension(void);
+const char* AF_Script_GetHostPlatformName(void);
+af_bool_t AF_Script_ResolvePath(const char* _scriptFullPath, const char* _scriptName, const char* _projectRoot, const char* _targetPlatform, const char* _exeDir, char* _outPath, uint32_t _outPathSize);
 
 
 

@@ -40,6 +40,56 @@ const char* AF_Script_GetBinaryExtension(void) {
 #endif
 }
 
+const char* AF_Script_GetHostPlatformName(void) {
+#ifdef __EMSCRIPTEN__
+    return "WEB";
+#elif defined(_WIN32)
+    return "Win64";
+#elif defined(__APPLE__)
+    return "OSX";
+#else
+    return "LINUX";
+#endif
+}
+
+static af_bool_t AF_Script_EndsWith(const char* _str, const char* _suffix) {
+    if (_str == NULL || _suffix == NULL) {
+        return AF_FALSE;
+    }
+    size_t strLen = strlen(_str);
+    size_t suffixLen = strlen(_suffix);
+    if (suffixLen == 0 || strLen < suffixLen) {
+        return AF_FALSE;
+    }
+    return (strcmp(_str + (strLen - suffixLen), _suffix) == 0) ? AF_TRUE : AF_FALSE;
+}
+
+static af_bool_t AF_Script_ProbeFile(const char* _candidate, const char* _scriptExt, char* _outPath, uint32_t _outPathSize) {
+    if (_candidate == NULL || _candidate[0] == '\0' || _outPath == NULL || _outPathSize == 0) {
+        return AF_FALSE;
+    }
+
+    char normalized[AF_MAX_PATH_CHAR_SIZE] = {0};
+    snprintf(normalized, sizeof(normalized), "%s", _candidate);
+    AF_File_NormalisePath(normalized);
+
+    if (_scriptExt != NULL && _scriptExt[0] != '\0' && AF_Script_EndsWith(normalized, _scriptExt) == AF_FALSE) {
+        char withExt[AF_MAX_PATH_CHAR_SIZE] = {0};
+        snprintf(withExt, sizeof(withExt), "%s%s", normalized, _scriptExt);
+        if (AF_File_Exists(withExt) == AF_TRUE) {
+            snprintf(_outPath, _outPathSize, "%s", withExt);
+            return AF_TRUE;
+        }
+    }
+
+    if (AF_File_Exists(normalized) == AF_TRUE) {
+        snprintf(_outPath, _outPathSize, "%s", normalized);
+        return AF_TRUE;
+    }
+
+    return AF_FALSE;
+}
+
 static void AF_Script_DeriveNameFromPath(AF_CScript* script) {
     if (script == NULL) {
         return;
@@ -389,6 +439,153 @@ uint32_t AF_Script_Bind_Functions(AF_CScript* _script, void* _scriptSharedObjPtr
 }
 
 
+static int AF_Script_BuildPlatformSearchOrder(const char* _targetPlatform, const char* _outPlatforms[6]) {
+    const char* hostPlatform = AF_Script_GetHostPlatformName();
+    const char* defaults[] = { hostPlatform, _targetPlatform, "Win64", "OSX", "LINUX", "WEB" };
+    int count = 0;
+
+    for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); ++i) {
+        const char* p = defaults[i];
+        if (p == NULL || p[0] == '\0') {
+            continue;
+        }
+        af_bool_t seen = AF_FALSE;
+        for (int j = 0; j < count; ++j) {
+            if (strcmp(_outPlatforms[j], p) == 0) {
+                seen = AF_TRUE;
+                break;
+            }
+        }
+        if (seen == AF_FALSE) {
+            _outPlatforms[count++] = p;
+        }
+    }
+    return count;
+}
+
+static af_bool_t AF_Script_ProbePlatformBins(
+    const char* _baseDir,
+    const char* _scriptFullPath,
+    const char* _scriptName,
+    const char* _scriptExt,
+    const char* const* _platforms,
+    int _platformCount,
+    char* _outPath,
+    uint32_t _outPathSize)
+{
+    if (_baseDir == NULL || _baseDir[0] == '\0') {
+        return AF_FALSE;
+    }
+    af_bool_t hasFullPath = (_scriptFullPath != NULL && _scriptFullPath[0] != '\0') ? AF_TRUE : AF_FALSE;
+    af_bool_t hasScriptName = (_scriptName != NULL && _scriptName[0] != '\0') ? AF_TRUE : AF_FALSE;
+
+    for (int p = 0; p < _platformCount; ++p) {
+        char candidate[AF_MAX_PATH_CHAR_SIZE] = {0};
+        if (hasFullPath == AF_TRUE) {
+            snprintf(candidate, sizeof(candidate), "%s/bin/%s/%s", _baseDir, _platforms[p], _scriptFullPath);
+            if (AF_Script_ProbeFile(candidate, _scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+                return AF_TRUE;
+            }
+        }
+        if (hasScriptName == AF_TRUE) {
+            snprintf(candidate, sizeof(candidate), "%s/bin/%s/scripts/%s%s", _baseDir, _platforms[p], _scriptName, _scriptExt);
+            if (AF_Script_ProbeFile(candidate, _scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+                return AF_TRUE;
+            }
+        }
+    }
+    return AF_FALSE;
+}
+
+af_bool_t AF_Script_ResolvePath(
+    const char* _scriptFullPath,
+    const char* _scriptName,
+    const char* _projectRoot,
+    const char* _targetPlatform,
+    const char* _exeDir,
+    char* _outPath,
+    uint32_t _outPathSize)
+{
+    if (_outPath == NULL || _outPathSize == 0) {
+        return AF_FALSE;
+    }
+    _outPath[0] = '\0';
+
+    const char* scriptExt = AF_Script_GetBinaryExtension();
+    af_bool_t hasFullPath = (_scriptFullPath != NULL && _scriptFullPath[0] != '\0') ? AF_TRUE : AF_FALSE;
+    af_bool_t hasScriptName = (_scriptName != NULL && _scriptName[0] != '\0') ? AF_TRUE : AF_FALSE;
+    af_bool_t hasProjectRoot = (_projectRoot != NULL && _projectRoot[0] != '\0') ? AF_TRUE : AF_FALSE;
+
+    // 1. Prefer an existing user-provided script path if valid (with or without extension)
+    if (hasFullPath == AF_TRUE && AF_Script_ProbeFile(_scriptFullPath, scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+        return AF_TRUE;
+    }
+
+    // 2. Try direct project-root relative path
+    if (hasProjectRoot == AF_TRUE && hasFullPath == AF_TRUE) {
+        char candidate[AF_MAX_PATH_CHAR_SIZE] = {0};
+        snprintf(candidate, sizeof(candidate), "%s/%s", _projectRoot, _scriptFullPath);
+        if (AF_Script_ProbeFile(candidate, scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+            return AF_TRUE;
+        }
+    }
+
+    // 3. Search <projectRoot>/bin/<platform>/... then <cwd>/bin/<platform>/..., preferring host platform first
+    const char* searchPlatforms[6] = {0};
+    int platformCount = AF_Script_BuildPlatformSearchOrder(_targetPlatform, searchPlatforms);
+
+    if (AF_Script_ProbePlatformBins(_projectRoot, _scriptFullPath, _scriptName, scriptExt, searchPlatforms, platformCount, _outPath, _outPathSize) == AF_TRUE) {
+        return AF_TRUE;
+    }
+
+    char cwd[AF_MAX_PATH_CHAR_SIZE] = {0};
+    int cwdOk = 0;
+#ifdef _WIN32
+    cwdOk = (GetCurrentDirectoryA(sizeof(cwd), cwd) > 0);
+#else
+    cwdOk = (getcwd(cwd, sizeof(cwd)) != NULL);
+#endif
+    if (cwdOk && AF_Script_ProbePlatformBins(cwd, _scriptFullPath, _scriptName, scriptExt, searchPlatforms, platformCount, _outPath, _outPathSize) == AF_TRUE) {
+        return AF_TRUE;
+    }
+
+    // 5. Executable-relative and local scripts/ fallbacks
+    if (hasScriptName == AF_TRUE) {
+        char candidate[AF_MAX_PATH_CHAR_SIZE] = {0};
+        af_bool_t hasExeDir = (_exeDir != NULL && _exeDir[0] != '\0') ? AF_TRUE : AF_FALSE;
+#ifdef _WIN32
+        const char* winHostSubdir = "game";
+        if (hasExeDir == AF_TRUE) {
+            snprintf(candidate, sizeof(candidate), "%s/scripts/%s/%s%s", _exeDir, winHostSubdir, _scriptName, scriptExt);
+            if (AF_Script_ProbeFile(candidate, scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+                return AF_TRUE;
+            }
+            snprintf(candidate, sizeof(candidate), "%s/scripts/%s%s", _exeDir, _scriptName, scriptExt);
+            if (AF_Script_ProbeFile(candidate, scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+                return AF_TRUE;
+            }
+        }
+        snprintf(candidate, sizeof(candidate), "scripts/%s/%s%s", winHostSubdir, _scriptName, scriptExt);
+        if (AF_Script_ProbeFile(candidate, scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+            return AF_TRUE;
+        }
+#else
+        if (hasExeDir == AF_TRUE) {
+            snprintf(candidate, sizeof(candidate), "%s/scripts/%s%s", _exeDir, _scriptName, scriptExt);
+            if (AF_Script_ProbeFile(candidate, scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+                return AF_TRUE;
+            }
+        }
+#endif
+        snprintf(candidate, sizeof(candidate), "scripts/%s%s", _scriptName, scriptExt);
+        if (AF_Script_ProbeFile(candidate, scriptExt, _outPath, _outPathSize) == AF_TRUE) {
+            return AF_TRUE;
+        }
+    }
+
+    return AF_FALSE;
+}
+
 // ===============================================================================
 // AF_Script_Bind_Functions_To_Components
 // Take in all the entities, and and loop through 
@@ -409,24 +606,11 @@ void AF_Script_Load_And_Bind_Functions(AF_AppData* _appData){
     }
 
     char exeDir[AF_MAX_PATH_CHAR_SIZE] = {0};
-    char exeName[AF_MAX_PATH_CHAR_SIZE] = {0};
     const char* scriptExt = AF_Script_GetBinaryExtension();
-#ifdef _WIN32
-    const char* winHostSubdir = "game";
-#endif
 
 #ifdef _WIN32
     char exePath[AF_MAX_PATH_CHAR_SIZE] = {0};
     if (GetModuleFileNameA(NULL, exePath, sizeof(exePath)) > 0) {
-        const char* fileName = strrchr(exePath, '\\');
-        if (!fileName) {
-            fileName = strrchr(exePath, '/');
-        }
-        if (fileName != NULL) {
-            snprintf(exeName, sizeof(exeName), "%s", fileName + 1);
-            exeName[sizeof(exeName) - 1] = '\0';
-        }
-
         char *lastSlash = strrchr(exePath, '\\');
         if (!lastSlash) {
             lastSlash = strrchr(exePath, '/');
@@ -436,10 +620,7 @@ void AF_Script_Load_And_Bind_Functions(AF_AppData* _appData){
             snprintf(exeDir, sizeof(exeDir), "%s", exePath);
         }
     }
-    winHostSubdir = AF_Script_GetWinHostSubdir(exeName);
-#endif
-
-#if !defined(_WIN32)
+#else
     AF_Script_GetExecutableDir(exeDir, sizeof(exeDir));
 #endif
 
@@ -526,134 +707,31 @@ void AF_Script_Load_And_Bind_Functions(AF_AppData* _appData){
                 script->loadedScriptPtr   = NULL;
 #endif
 
-            af_bool_t scriptPathResolved = AF_FALSE;
+            char resolvedPath[AF_MAX_PATH_CHAR_SIZE] = {0};
+            af_bool_t scriptPathResolved = AF_Script_ResolvePath(
+                script->scriptFullPath,
+                script->scriptName,
+                projectRoot,
+                platformName,
+                exeDir,
+                resolvedPath,
+                sizeof(resolvedPath));
 
-            // Prefer an existing user-provided script path if valid
-            if (script->scriptFullPath[0] != '\0' && AF_File_Exists(script->scriptFullPath) == AF_TRUE) {
-                scriptPathResolved = AF_TRUE;
+            if (scriptPathResolved == AF_TRUE) {
+                snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", resolvedPath);
+            } else if (script->scriptName[0] != '\0') {
+                const char* hostPlatform = AF_Script_GetHostPlatformName();
+                if (projectRoot != NULL && projectRoot[0] != '\0') {
+                    snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s/bin/%s/scripts/%s%s", projectRoot, hostPlatform, script->scriptName, scriptExt);
+                } else {
+                    snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "scripts/%s%s", script->scriptName, scriptExt);
+                }
+                AF_File_NormalisePath(script->scriptFullPath);
             }
-
-            // Try project root paths when running inside the editor or from a workspace root.
-            if (scriptPathResolved == AF_FALSE && projectRoot != NULL && script->scriptFullPath[0] != '\0') {
-                char candidate[AF_MAX_PATH_CHAR_SIZE] = {0};
-                snprintf(candidate, sizeof(candidate), "%s/%s", projectRoot, script->scriptFullPath);
-                AF_File_NormalisePath(candidate);
-                if (AF_File_Exists(candidate) == AF_TRUE) {
-                    snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                    scriptPathResolved = AF_TRUE;
-                }
-            }
-
-            if (scriptPathResolved == AF_FALSE && projectRoot != NULL && script->scriptFullPath[0] != '\0') {
-                const char* searchPlatforms[] = {platformName, "Win64", "OSX", "LINUX", "WEB", NULL};
-                for (int p = 0; searchPlatforms[p] != NULL && scriptPathResolved == AF_FALSE; ++p) {
-                    const char* platformToTry = searchPlatforms[p];
-                    if (platformToTry == NULL || platformToTry[0] == '\0') {
-                        continue;
-                    }
-
-                    char candidate[AF_MAX_PATH_CHAR_SIZE] = {0};
-                    snprintf(candidate, sizeof(candidate), "%s/bin/%s/%s", projectRoot, platformToTry, script->scriptFullPath);
-                    AF_File_NormalisePath(candidate);
-                    if (AF_File_Exists(candidate) == AF_TRUE) {
-                        snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                        scriptPathResolved = AF_TRUE;
-                        AF_Log("AF_Script_Load_And_Bind_Functions: Resolved %s -> %s via project bin/%s\n", script->scriptName, script->scriptFullPath, platformToTry);
-                    }
-                }
-            }
-
-            // CWD-based resolution: CWD is set to project root by Play-in-Editor even
-            // when projectData.projectRoot is empty. Covers the NULL projectRoot case.
-            if (scriptPathResolved == AF_FALSE && script->scriptFullPath[0] != '\0') {
-                char cwd[AF_MAX_PATH_CHAR_SIZE] = {0};
-                int cwdOk = 0;
-#ifdef _WIN32
-                cwdOk = (GetCurrentDirectoryA(sizeof(cwd), cwd) > 0);
-#else
-                cwdOk = (getcwd(cwd, sizeof(cwd)) != NULL);
-#endif
-                if (cwdOk) {
-                    const char* cwdPlatforms[] = {platformName, "Win64", "OSX", "LINUX", NULL};
-                    for (int p = 0; cwdPlatforms[p] != NULL && scriptPathResolved == AF_FALSE; ++p) {
-                        if (cwdPlatforms[p][0] == '\0') continue;
-                        char candidate[AF_MAX_PATH_CHAR_SIZE] = {0};
-                        snprintf(candidate, sizeof(candidate), "%s/bin/%s/%s", cwd, cwdPlatforms[p], script->scriptFullPath);
-                        AF_File_NormalisePath(candidate);
-                        if (AF_File_Exists(candidate) == AF_TRUE) {
-                            snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                            scriptPathResolved = AF_TRUE;
-                            AF_Log("AF_Script_Load_And_Bind_Functions: Resolved %s -> %s via CWD/bin/%s\n", script->scriptName, script->scriptFullPath, cwdPlatforms[p]);
-                        }
-                    }
-                }
-            }
-
-            if (scriptPathResolved == AF_FALSE && script->scriptName[0] != '\0') {
-                char candidate[AF_MAX_PATH_CHAR_SIZE] = {0};
-
-#ifdef _WIN32
-                if (exeDir[0] != '\0') {
-                    snprintf(candidate, sizeof(candidate), "%s/scripts/%s/%s%s", exeDir, winHostSubdir, script->scriptName, scriptExt);
-                    AF_File_NormalisePath(candidate);
-                    if (AF_File_Exists(candidate) == AF_TRUE) {
-                        snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                        scriptPathResolved = AF_TRUE;
-                    }
-                }
-
-                if (scriptPathResolved == AF_FALSE && exeDir[0] != '\0') {
-                    snprintf(candidate, sizeof(candidate), "%s/scripts/%s%s", exeDir, script->scriptName, scriptExt);
-                    AF_File_NormalisePath(candidate);
-                    if (AF_File_Exists(candidate) == AF_TRUE) {
-                        snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                        scriptPathResolved = AF_TRUE;
-                    }
-                }
-
-                if (scriptPathResolved == AF_FALSE) {
-                    snprintf(candidate, sizeof(candidate), "scripts/%s/%s%s", winHostSubdir, script->scriptName, scriptExt);
-                    AF_File_NormalisePath(candidate);
-                    if (AF_File_Exists(candidate) == AF_TRUE) {
-                        snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                        scriptPathResolved = AF_TRUE;
-                    }
-                }
-
-                if (scriptPathResolved == AF_FALSE) {
-                    snprintf(candidate, sizeof(candidate), "scripts/%s%s", script->scriptName, scriptExt);
-                    AF_File_NormalisePath(candidate);
-                    if (AF_File_Exists(candidate) == AF_TRUE) {
-                        snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                        scriptPathResolved = AF_TRUE;
-                    }
-                }
-#else
-                if (exeDir[0] != '\0') {
-                    snprintf(candidate, sizeof(candidate), "%s/scripts/%s%s", exeDir, script->scriptName, scriptExt);
-                    if (AF_File_Exists(candidate) == AF_TRUE) {
-                        snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                        scriptPathResolved = AF_TRUE;
-                    }
-                }
-
-                if (scriptPathResolved == AF_FALSE) {
-                    snprintf(candidate, sizeof(candidate), "scripts/%s%s", script->scriptName, scriptExt);
-                    if (AF_File_Exists(candidate) == AF_TRUE) {
-                        snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s", candidate);
-                        scriptPathResolved = AF_TRUE;
-                    }
-                }
-#endif
-            }
-            
-
-            snprintf(script->scriptFullPath, AF_MAX_PATH_CHAR_SIZE, "%s/bin/%s/scripts/%s%s", _appData->projectData.projectRoot, platformName, script->scriptName, scriptExt);
-            AF_File_NormalisePath(script->scriptFullPath);
 
             // attempt to load the script
             AF_Log("AF_Script_Load_And_Bind_Functions: loading script: %s (Entity: %u, Script: %u)\n", script->scriptFullPath, i, scriptID);
-            script->loadedScriptPtr = AF_Script_Load(script->scriptFullPath, platformName);
+            script->loadedScriptPtr = AF_Script_Load(script->scriptFullPath, AF_Script_GetHostPlatformName());
 
             if (!script->loadedScriptPtr) {
                 AF_Log_Error("AF_Script_Load_And_Bind_Functions: failed to load script: %s (Entity: %u, Script: %u)\n", script->scriptFullPath, i, scriptID);

@@ -13,6 +13,8 @@ void Test_AddFont_Duplicates(void);
 void Test_Boundaries(void);
 void Test_Input_ZeroInit(void);
 void Test_MeshLoad_HeaderAvailable(void);
+void Test_Script_ResolvePath_NullOrEmpty(void);
+void Test_Script_ResolvePath_HostFallbackForWeb(void);
 
 int main(void) {
     AF_RUN_TEST(Test_AddShader_Null);
@@ -24,6 +26,8 @@ int main(void) {
     AF_RUN_TEST(Test_Boundaries);
     AF_RUN_TEST(Test_Input_ZeroInit);
     AF_RUN_TEST(Test_MeshLoad_HeaderAvailable);
+    AF_RUN_TEST(Test_Script_ResolvePath_NullOrEmpty);
+    AF_RUN_TEST(Test_Script_ResolvePath_HostFallbackForWeb);
 
     AF_PRINT_SUMMARY();
     return g_af_tests_failed ? 1 : 0;
