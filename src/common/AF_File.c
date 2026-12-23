@@ -111,29 +111,6 @@ af_bool_t AF_File_ChangeDirectory(const char* path) {
 	return AF_FALSE;
 }
 
-// ================================
-// AF_File_NormalizePathSeparators
-// Converts all occurrences of 'from' character to 'to' character in the input path.
-// This is used to ensure consistent path formats across platforms and codebase.
-// ================================
-void AF_File_NormalizePathSeparators(char* outPath, size_t outSize, const char* inPath, char from, char to) {
-	if (!outPath || !inPath || outSize == 0) return;
-	size_t i = 0;
-	for (; i + 1 < outSize && inPath[i] != '\0'; ++i) {
-		char c = inPath[i];
-		outPath[i] = (c == from ? to : c);
-	}
-	outPath[i] = '\0';
-}
-
-
-af_bool_t AF_File_PathHasPrefix(const char* path, const char* prefix) {
-	if (!path || !prefix) return AF_FALSE;
-	size_t prefixLen = strlen(prefix);
-	return (strlen(path) >= prefixLen && strncmp(path, prefix, prefixLen) == 0) ? AF_TRUE : AF_FALSE;
-}
-
-
 // ================================================================
 // AF_File_NormalisePath
 // Should always be called before any file operations to ensure consistent path formats across platforms and codebase.
