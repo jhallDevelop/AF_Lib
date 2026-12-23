@@ -13,13 +13,20 @@ Handles ambient, point, and spot lights
 #include "ECS/Components/AF_CLight.h"
 #include "ECS/Components/AF_CTransform3D.h"
 #include "ECS/Entities/AF_ECS.h"
+#ifndef AF_HEADLESS
 #include <GL/glew.h>
+#endif
 
 // =================================================================================================
 // AF_Lighting_RenderForwardPointLights
 // Update shaders with lighting data for forward rendering
 // =================================================================================================
 void AF_Lighting_RenderForwardPointLights(uint32_t _shader, AF_ECS* _ecs, AF_LightingData* _lightingData){
+#ifdef AF_HEADLESS
+	(void)_shader;
+	(void)_ecs;
+	(void)_lightingData;
+#else
 	// TODO: lights should use a UBO for performance
 	// Ambient/Directional light
 	if(_lightingData->ambientLightEntityIndex > 0){
@@ -88,6 +95,7 @@ void AF_Lighting_RenderForwardPointLights(uint32_t _shader, AF_ECS* _ecs, AF_Lig
 		snprintf(uniformName, AF_MAX_PATH_CHAR_SIZE, "pointLights[%i].quadratic", i);
 		glUniform1f(AF_Shader_GetUniformLocation(_shader, uniformName), light->quadratic);
 	}
+#endif
 }
 
 // =================================================================================================

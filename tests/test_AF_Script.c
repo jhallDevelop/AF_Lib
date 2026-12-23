@@ -1,4 +1,5 @@
 #include "AF_TestFramework.h"
+#include "AF_Tests.h"
 #include "AF_Script_Engine.h"
 #include <stdio.h>
 #include <string.h>

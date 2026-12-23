@@ -1,4 +1,5 @@
 #include "AF_TestFramework.h"
+#include "AF_Tests.h"
 #include "AF_Assets.h"
 #include <string.h>
 

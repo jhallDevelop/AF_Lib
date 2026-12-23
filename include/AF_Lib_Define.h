@@ -42,7 +42,7 @@ typedef uint16_t PACKED_UINT16;	// 2 bytes
 typedef uint32_t PACKED_UINT32;	// 4 bytes
 
 #define AF_FLOAT float
-#if USE_FIXED
+#if defined(USE_FIXED) && USE_FIXED
     //#define AF_FLOAT int8_t //uint16_t
     //#define AF_EPSILON 1 << 10
 #else

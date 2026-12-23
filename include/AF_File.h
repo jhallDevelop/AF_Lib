@@ -49,6 +49,8 @@ AF_LIB_API af_bool_t AF_File_RelativizePath(const char* _inPath, const char* _pr
 AF_LIB_API af_bool_t AF_File_IsAbsolutePath(const char* _path);
 AF_LIB_API af_bool_t AF_File_PathExists(const char* _path);
 AF_LIB_API void AF_File_ConvertPathSeparators(char* outPath, uint32_t outSize, const char* inPath, char from, char to);
+AF_LIB_API void AF_File_NormalizePathSeparators(char* outPath, size_t outSize, const char* inPath, char from, char to);
+AF_LIB_API af_bool_t AF_File_PathHasPrefix(const char* path, const char* prefix);
 AF_LIB_API af_bool_t AF_File_HasPrefixIgnoreCase(const char* str, const char* prefix);
 AF_LIB_API af_bool_t AF_File_ResolveCrossPlatformAbsolutePath(const char* sourcePath, char* outPath, uint32_t outSize);
 AF_LIB_API void AF_File_MakeAbsolutePath(char* _path, uint32_t _pathSize, const char* _baseDir) ;
