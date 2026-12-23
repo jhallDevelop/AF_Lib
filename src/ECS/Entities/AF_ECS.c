@@ -168,7 +168,9 @@ void AF_ECS_DuplicateEntity(AF_ECS* _ecs, AF_Entity* _entity){
         dstData->ibo = 0;
 
         // Generate new GPU buffers for the duplicate
+#ifndef AF_HEADLESS
         AF_RendererBuffer_CreateMeshBuffer(dstData);
+#endif
     }
 
 	// Text

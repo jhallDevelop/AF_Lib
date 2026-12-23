@@ -39,7 +39,8 @@ FILE* AF_File_Open(const char* path, const char* mode) {
         return NULL;
     }
 
-    if(AF_File_PathExists(path) == AF_FALSE) {
+    af_bool_t isCreateMode = (strchr(mode, 'w') != NULL || strchr(mode, 'a') != NULL) ? AF_TRUE : AF_FALSE;
+    if(AF_File_PathExists(path) == AF_FALSE && isCreateMode == AF_FALSE) {
         AF_Log_Error("AF_File_Open: File does not exist: %s\n", path);
         return NULL;
     }

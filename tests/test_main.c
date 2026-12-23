@@ -15,6 +15,10 @@ void Test_Input_ZeroInit(void);
 void Test_MeshLoad_HeaderAvailable(void);
 void Test_Script_ResolvePath_NullOrEmpty(void);
 void Test_Script_ResolvePath_HostFallbackForWeb(void);
+void Test_File_OpenMissing_ReadMode_ReturnsNull(void);
+void Test_File_OpenMissing_WriteMode_CreatesFile(void);
+void Test_Project_CreateRenameDelete_RoundTrip(void);
+void Test_Project_InvalidNames_Rejected(void);
 
 int main(void) {
     AF_RUN_TEST(Test_AddShader_Null);
@@ -28,6 +32,10 @@ int main(void) {
     AF_RUN_TEST(Test_MeshLoad_HeaderAvailable);
     AF_RUN_TEST(Test_Script_ResolvePath_NullOrEmpty);
     AF_RUN_TEST(Test_Script_ResolvePath_HostFallbackForWeb);
+    AF_RUN_TEST(Test_File_OpenMissing_ReadMode_ReturnsNull);
+    AF_RUN_TEST(Test_File_OpenMissing_WriteMode_CreatesFile);
+    AF_RUN_TEST(Test_Project_CreateRenameDelete_RoundTrip);
+    AF_RUN_TEST(Test_Project_InvalidNames_Rejected);
 
     AF_PRINT_SUMMARY();
     return g_af_tests_failed ? 1 : 0;
