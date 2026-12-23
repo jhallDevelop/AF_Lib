@@ -1,5 +1,6 @@
 #include "ECS/Entities/AF_ECS.h"
 #include "AF_RendererBuffer.h"
+#include <stdlib.h>
 
 // ====================
 // AF_ECS_ReSyncComponents
@@ -377,15 +378,30 @@ void AF_ECS_LoadECSFromBinary(FILE* _filePtr, AF_ECS* _ecs){
 	// Start enabling/setting the component
 
 	//printf("==== Load ECS from binary file ====\n");
-    if(_filePtr == NULL){
-        printf("AF_File_PrintTextBuffer: FAILED to print buffer. _charBuffer is NULL\n");
+    AF_Log_Warning("AF_ECS_LoadECSFromBinary: deprecated raw binary load; use JSON persistence (AF_JSON_LoadSceneJson)\n");
+    if (_filePtr == NULL || _ecs == NULL) {
+        AF_Log_Error("AF_ECS_LoadECSFromBinary: _filePtr or _ecs is NULL\n");
         return;
     }
-	fread(_ecs, sizeof(AF_ECS), 1, _filePtr); // Read the struct
-	if (ferror(_filePtr)) {
-        printf("AF_ECS_LoadECSFromBinary: Error while reading \n");
+	/* Read into a temp and only publish on an exact-size match, so a
+	   short/oversized read never leaves partial state in *_ecs. */
+	AF_ECS* loaded = (AF_ECS*)malloc(sizeof(AF_ECS));
+	if (loaded == NULL) {
+		AF_Log_Error("AF_ECS_LoadECSFromBinary: failed to allocate temp buffer\n");
 		return;
-    }
+	}
+	if (fread(loaded, sizeof(AF_ECS), 1, _filePtr) != 1) {
+		AF_Log_Error("AF_ECS_LoadECSFromBinary: short read, expected %zu bytes (struct-size mismatch)\n", sizeof(AF_ECS));
+		free(loaded);
+		return;
+	}
+	if (fgetc(_filePtr) != EOF) {
+		AF_Log_Error("AF_ECS_LoadECSFromBinary: trailing bytes after struct (struct-size mismatch)\n");
+		free(loaded);
+		return;
+	}
+	memcpy(_ecs, loaded, sizeof(AF_ECS));
+	free(loaded);
 	
 	// Backward compatibility fix for loaded binary structures
 	// If entities have components but no FLAG_EXIST, we add it.

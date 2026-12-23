@@ -19,6 +19,9 @@ void Test_File_OpenMissing_ReadMode_ReturnsNull(void);
 void Test_File_OpenMissing_WriteMode_CreatesFile(void);
 void Test_Project_CreateRenameDelete_RoundTrip(void);
 void Test_Project_InvalidNames_Rejected(void);
+void Test_ECS_LoadBinary_NullArgs(void);
+void Test_ECS_LoadBinary_ShortRead(void);
+void Test_ECS_LoadBinary_ExactSize(void);
 
 int main(void) {
     AF_RUN_TEST(Test_AddShader_Null);
@@ -36,6 +39,9 @@ int main(void) {
     AF_RUN_TEST(Test_File_OpenMissing_WriteMode_CreatesFile);
     AF_RUN_TEST(Test_Project_CreateRenameDelete_RoundTrip);
     AF_RUN_TEST(Test_Project_InvalidNames_Rejected);
+    AF_RUN_TEST(Test_ECS_LoadBinary_NullArgs);
+    AF_RUN_TEST(Test_ECS_LoadBinary_ShortRead);
+    AF_RUN_TEST(Test_ECS_LoadBinary_ExactSize);
 
     AF_PRINT_SUMMARY();
     return g_af_tests_failed ? 1 : 0;
