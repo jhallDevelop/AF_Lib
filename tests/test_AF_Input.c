@@ -1,4 +1,5 @@
 #include "AF_TestFramework.h"
+#include "AF_Tests.h"
 #include "AF_Input.h"
 
 void Test_Input_ZeroInit(void){

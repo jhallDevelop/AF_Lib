@@ -1,4 +1,5 @@
 #include "AF_TestFramework.h"
+#include "AF_Tests.h"
 #include "ECS/Entities/AF_ECS.h"
 #include <string.h>
 

@@ -33,17 +33,23 @@ Calls vfprintf but adds some colour to text output
 extern "C" {
 #endif
 
+#if defined(__clang__) || defined(__GNUC__)
+#define AF_LOG_FORMAT_ATTR __attribute__((format(printf, 1, 2)))
+#else
+#define AF_LOG_FORMAT_ATTR
+#endif
+
 // Log to console a generic message
-AF_LIB_API void AF_Log(const char* _message,...);
+AF_LIB_API void AF_Log(const char* _message,...) AF_LOG_FORMAT_ATTR;
 
 // Log to console game specific message
-void AF_Game_Log(const char* _message,...);
+void AF_Game_Log(const char* _message,...) AF_LOG_FORMAT_ATTR;
 
 // Log to console warning message
-AF_LIB_API void AF_Log_Warning(const char* _message,...);
+AF_LIB_API void AF_Log_Warning(const char* _message,...) AF_LOG_FORMAT_ATTR;
 
 // Log to console error message
-AF_LIB_API void AF_Log_Error(const char* _message,...);
+AF_LIB_API void AF_Log_Error(const char* _message,...) AF_LOG_FORMAT_ATTR;
 
 #ifdef __cplusplus
 }

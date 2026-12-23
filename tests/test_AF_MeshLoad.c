@@ -1,4 +1,5 @@
 #include "AF_TestFramework.h"
+#include "AF_Tests.h"
 #include "AF_MeshLoad.h"
 
 void Test_MeshLoad_HeaderAvailable(void){

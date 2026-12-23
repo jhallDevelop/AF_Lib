@@ -22,7 +22,7 @@ define extra types e.g. af_bool_t which doesn't exist in c
 #define AF_PI_MUL_2_f 6.2831853f // 2 * PI as a float
 #define AF_NULL ((void*)0)
 // Switch to fixed point math if set at compile time
-#if USE_FIXED
+#if defined(USE_FIXED) && USE_FIXED
     #define AF_FLOAT int8_t //uint16_t
     #define AF_EPSILON 1 << 10
 #else
