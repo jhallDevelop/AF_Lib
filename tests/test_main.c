@@ -23,6 +23,11 @@ int main(void) {
     AF_RUN_TEST(Test_ECS_LoadBinary_NullArgs);
     AF_RUN_TEST(Test_ECS_LoadBinary_ShortRead);
     AF_RUN_TEST(Test_ECS_LoadBinary_ExactSize);
+    AF_RUN_TEST(Test_Lighting_EntityZeroAmbientAndSpot);
+    AF_RUN_TEST(Test_Lighting_DuplicateAmbientAndSpotKeepFirst);
+    AF_RUN_TEST(Test_Lighting_PointLightsCappedWhenMaxLightsExceedsArray);
+    AF_RUN_TEST(Test_Lighting_MaxLightsRespected);
+    AF_RUN_TEST(Test_Lighting_DisabledLightsSkipped);
 
     AF_PRINT_SUMMARY();
     return g_af_tests_failed ? 1 : 0;

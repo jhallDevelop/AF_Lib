@@ -10,7 +10,8 @@
 /*
 =========================
 AF_Character
-Holds all state information relevant to a character as loaded using FreeType
+Holds all state information relevant to a character as loaded using stb_truetype
+(see src/OpenGL/AF_FreeFont_GL.c)
 =========================
 */
 typedef struct AF_Character {
@@ -41,7 +42,8 @@ static inline AF_Character AF_Character_Zero(void) {
 /*
 =========================
 AF_Font
-Holds all state information relevant to a font as loaded using FreeType
+Holds all state information relevant to a font as loaded using stb_truetype
+(see src/OpenGL/AF_FreeFont_GL.c)
 =========================
 */
 typedef struct AF_Font {

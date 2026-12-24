@@ -23,6 +23,11 @@ void Test_Project_InvalidNames_Rejected(void);
 void Test_ECS_LoadBinary_NullArgs(void);
 void Test_ECS_LoadBinary_ShortRead(void);
 void Test_ECS_LoadBinary_ExactSize(void);
+void Test_Lighting_EntityZeroAmbientAndSpot(void);
+void Test_Lighting_DuplicateAmbientAndSpotKeepFirst(void);
+void Test_Lighting_PointLightsCappedWhenMaxLightsExceedsArray(void);
+void Test_Lighting_MaxLightsRespected(void);
+void Test_Lighting_DisabledLightsSkipped(void);
 
 #ifdef __cplusplus
 }

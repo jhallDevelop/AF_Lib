@@ -113,7 +113,7 @@ Example usage can be found in the `AF_Editor` project which uses this library as
 This repository uses the following branches:
 
 *   `**main**`: Main working branch that should contain a tested version of the AF\_Lib project. Report bugs in issues.
-*   `**dev/windows**`: WIP branch for Windows, DirectX and other Windows-related development.
+*   `**dev-game**`: Active development branch (tracked by the `AF_Editor` submodule). Windows/DirectX work lands here.
 
 ---
 

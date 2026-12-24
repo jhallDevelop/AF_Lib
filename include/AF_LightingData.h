@@ -60,6 +60,10 @@ typedef struct AF_LightingData{
     uint32_t maxLights; 
     uint8_t ambientColor[3];
     // Counting up the lights
+    // Presence flags: entity index 0 is a valid light, so the indices alone
+    // cannot distinguish "no light" from "light at index 0".
+    af_bool_t hasAmbientLight;
+    af_bool_t hasSpotLight;
     uint16_t ambientLightEntityIndex;
     uint16_t spotLightEntityIndex;
     uint16_t pointLightIndexArray[MAX_LIGHT_NUM];
@@ -76,6 +80,8 @@ static inline AF_LightingData AF_LightingData_ZERO(void){
     returnLightingData.ambientColor[0] = 255;
     returnLightingData.ambientColor[1] = 255;
     returnLightingData.ambientColor[2] = 255;
+    returnLightingData.hasAmbientLight = AF_FALSE;
+    returnLightingData.hasSpotLight = AF_FALSE;
     returnLightingData.ambientLightEntityIndex = 0;
     returnLightingData.spotLightEntityIndex = 0;
     returnLightingData.pointLightIndexArray[0] = 0;
