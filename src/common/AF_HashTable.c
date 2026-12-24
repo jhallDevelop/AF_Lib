@@ -190,10 +190,10 @@ int32_t AF_HashTable_GetUIntValue(const char* _key, AF_HashTable* _hashTable){
     for(uint32_t i = 0; i < AF_HASHTABLE_MAX_ENTRIES; i++) {
         uint32_t tryIndex = (hashModulo + i) % AF_HASHTABLE_MAX_ENTRIES;
         
-        if(_hashTable->entries[tryIndex].key[0] == '\0') return 0.0f;
+        if(_hashTable->entries[tryIndex].key[0] == '\0') return -1;
 
         if(strcmp(_hashTable->entries[tryIndex].key, _key) == 0) {
-            return _hashTable->entries[tryIndex].value.floatValue;
+            return (int32_t)_hashTable->entries[tryIndex].value.uint32Value;
         }
     }
     return -1;
@@ -216,18 +216,18 @@ AF_FLOAT AF_HashTable_GetFloatValue(const char* _key, AF_HashTable* _hashTable){
 
     uint64_t hashKey = AF_HashTable_HashKey(_key);
     uint32_t hashModulo = hashKey % AF_HASHTABLE_MAX_ENTRIES;
-    if(hashModulo >= AF_HASHTABLE_MAX_ENTRIES){
-        AF_Log_Error("AF_HashTable_GetIntValue: Hash index out of bounds\n");
-        return -1;
-    }
 
-    // Verify that the key at the hashed index matches the requested key
-    if (strcmp(_hashTable->entries[hashModulo].key, _key) == 0) {
-        return _hashTable->entries[hashModulo].value.floatValue;
+    /* Linear-probe exactly like the insert/get paths: a key that
+       collided on insert lives past the first slot, so checking
+       only hashModulo returned -1 for valid entries. */
+    for(uint32_t i = 0; i < AF_HASHTABLE_MAX_ENTRIES; i++) {
+        uint32_t tryIndex = (hashModulo + i) % AF_HASHTABLE_MAX_ENTRIES;
+        if(_hashTable->entries[tryIndex].key[0] == '\0') return -1;
+        if(strcmp(_hashTable->entries[tryIndex].key, _key) == 0) {
+            return _hashTable->entries[tryIndex].value.floatValue;
+        }
     }
-    AF_FLOAT returnValue = -1;
-
-    return returnValue;
+    return -1;
 }
 
 // ====================
